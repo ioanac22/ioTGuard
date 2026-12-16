@@ -1,0 +1,32 @@
+[
+  {
+    "id": "lumina-birou",
+    "nume": "Lumina – birou privat",
+    "risc": "mic",
+    "stare_initiala": "stins",
+    "actiuni": {"aprinde": "aprins", "stinge": "stins"}
+  },
+  {
+    "id": "climatizare-birou",
+    "nume": "Climatizare – birou privat",
+    "risc": "mic",
+    "stare_initiala": "oprit",
+    "actiuni": {"porneste": "pornit", "opreste": "oprit"}
+  },
+  {
+    "id": "imprimanta",
+    "nume": "Imprimanta comună",
+    "risc": "mediu",
+    "stare_initiala": "in_asteptare",
+    "actiuni": {"elibereaza": "tipareste"},
+    "revine_dupa_s": 5
+  },
+  {
+    "id": "usa-server",
+    "nume": "Ușa camerei serverului",
+    "risc": "ridicat",
+    "stare_initiala": "inchis",
+    "actiuni": {"deschide": "deschis"},
+    "revine_dupa_s": 8
+  }
+]
