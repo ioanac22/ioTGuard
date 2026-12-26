@@ -11,6 +11,7 @@ from iotguard.dispozitiv import Dispozitiv
 from iotguard.emitator import Emitator
 from iotguard.gui.panou import Panou
 from iotguard.gui.plan import PlanCladire
+from iotguard.jurnal import Jurnal
 from iotguard.gui.stil import (
     CALD, HARTIE, LINIE, MOTIVE, NUME_SCURT, ROSU, STARI, VERDE,
 )
@@ -31,6 +32,7 @@ class Fereastra(QMainWindow):
 
         # Cele trei roluri, fiecare cu propria conexiune la broker
         chei = incarca_chei()
+        self.db = Jurnal()
         self.dispozitive = [Dispozitiv(d, chei[d["id"]]) for d in incarca_dispozitive()]
         self.punte = Punte()
         self.punte.raport.connect(self._la_raport)
@@ -48,6 +50,7 @@ class Fereastra(QMainWindow):
         self.plan.dispozitiv_ales.connect(self.panou.alege)
         self.panou.comanda_legitima.connect(self._comanda_legitima)
         self.panou.atac.connect(self._atac)
+        self.panou.verificare_jurnal.connect(self._verifica_jurnal)
         self.panou.alege(self.plan.ales)
 
         stanga = QVBoxLayout()
@@ -65,12 +68,14 @@ class Fereastra(QMainWindow):
         self.setCentralWidget(radacina)
 
         self._scrie(LINIE, "Sistem", "Dispozitivele ascultă. Atacatorul ascultă și el.")
+        self._verifica_jurnal()
 
     # --- Acțiuni ---
 
     def _comanda_legitima(self, id_, actiune):
         self.emitator.trimite(id_, actiune)
         self.plan.trimite_pachet(id_, ostil=False)
+        self.db.scrie("server", id_, "comanda", actiune)
         self._scrie(HARTIE, "Server", f"trimite „{actiune}” către {self._nume(id_)}, semnat")
 
     def _atac(self, tip, tinta):
@@ -101,11 +106,13 @@ class Fereastra(QMainWindow):
         if not ok:
             return self._nimic_interceptat(tinta)
         self.plan.trimite_pachet(tinta, ostil=True)
+        self.db.scrie("atacator", tinta, "atac", tip)
         self._scrie(ROSU, "Atacator", text)
 
     def _reluare_intarziata(self, tinta, token):
         self.atacator.retrimite(tinta, token)
         self.plan.trimite_pachet(tinta, ostil=True)
+        self.db.scrie("atacator", tinta, "atac", "intarziata")
         self._scrie(ROSU, "Atacator", f"retrimite comanda copiată pentru {self._nume(tinta)}")
 
     def _nimic_interceptat(self, tinta):
@@ -130,6 +137,8 @@ class Fereastra(QMainWindow):
         self.plan.primeste_raport(raport)
         self.panou.retine_rezultat(raport)
         nume, rez = self._nume(raport["dispozitiv"]), raport["rezultat"]
+        self.db.scrie(raport["dispozitiv"], raport["dispozitiv"], rez,
+                      raport["actiune"], raport["motiv"])
         stare = STARI.get(raport["stare"], raport["stare"])
         if rez == "acceptat":
             self._scrie(VERDE, nume, f"a acceptat „{raport['actiune']}”, acum e {stare}")
@@ -137,6 +146,14 @@ class Fereastra(QMainWindow):
             self._scrie(ROSU, nume, f"a respins comanda: {MOTIVE.get(raport['motiv'], raport['motiv'])}")
         else:
             self._scrie(LINIE, nume, f"a revenit singură: {stare}")
+
+    def _verifica_jurnal(self):
+        total, stricat = self.db.verifica_integritatea()
+        if stricat is None:
+            self._scrie(VERDE, "Jurnal", f"{total} evenimente salvate, lanțul de hash-uri e intact")
+        else:
+            self._scrie(ROSU, "Jurnal", f"modificat! Lanțul se rupe la evenimentul #{stricat} "
+                                        f"din {total}")
 
     def _scrie(self, culoare, cine, text):
         ora = datetime.now().strftime("%H:%M:%S")
@@ -149,4 +166,5 @@ class Fereastra(QMainWindow):
     def closeEvent(self, eveniment):
         for x in (self.serviciu, self.emitator, self.atacator):
             x.opreste()
+        self.db.inchide()
         super().closeEvent(eveniment)

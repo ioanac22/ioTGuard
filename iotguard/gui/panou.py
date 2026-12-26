@@ -27,6 +27,7 @@ ATACURI = [
 class Panou(QWidget):
     comanda_legitima = Signal(str, str)     # (id_dispozitiv, actiune)
     atac = Signal(str, str)                 # (tip_atac, id_dispozitiv)
+    verificare_jurnal = Signal()
 
     def __init__(self, dispozitive, atacator):
         super().__init__()
@@ -76,6 +77,10 @@ class Panou(QWidget):
         strat.addSpacing(8)
         strat.addWidget(self.interceptate)
         strat.addStretch()
+        verifica = QPushButton("Verifică integritatea jurnalului")
+        verifica.setToolTip("Recalculează lanțul de hash-uri din baza de date.")
+        verifica.clicked.connect(self.verificare_jurnal.emit)
+        strat.addWidget(verifica)
 
         self._ceas = QTimer(self, interval=500)
         self._ceas.timeout.connect(self._actualizeaza_interceptate)
